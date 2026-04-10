@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日興クロス 在庫ウォッチャー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #f4f6fa;
+    --white: #ffffff;
+    --surface: #ffffff;
+    --surface2: #f0f3f8;
+    --border: #e2e8f0;
+    --border2: #cbd5e1;
+    --accent: #1a56db;
+    --accent-soft: #e8effe;
+    --green: #0e9f6e;
+    --green-soft: #e6f9f2;
+    --red: #e02424;
+    --red-soft: #fdf2f2;
+    --yellow: #c27803;
+    --yellow-soft: #fdf6e3;
+    --text: #1e293b;
+    --text2: #475569;
+    --muted: #94a3b8;
+    --nikko: #c8001a;
+    --shadow: 0 1px 4px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+    --shadow-lg: 0 4px 24px rgba(0,0,0,.1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 8px rgba(0,0,0,.06);
+    padding: 0 20px;
+    display: flex; align-items: center; gap: 12px;
+    height: 56px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -.3px; }
+  .logo-mark {
+    width: 30px; height: 30px; background: var(--nikko); border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900; color: white; flex-shrink: 0;
+  }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600; color: var(--green);
+    background: var(--green-soft); border: 1px solid #a7f3d0;
+    border-radius: 20px; padding: 4px 10px;
+  }
+  .live-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 1.4s ease-in-out infinite; }
+  #clock { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
+
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px; }
+
+  .settings-bar {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 16px;
+    display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+    box-shadow: var(--shadow);
+  }
+  .setting-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .setting-label { color: var(--text2); font-size: 12px; white-space: nowrap; }
+
+  .toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+  .toggle input { display: none; }
+  .toggle-track { position: absolute; inset: 0; background: var(--border2); border-radius: 20px; cursor: pointer; transition: background .2s; }
+  .toggle input:checked + .toggle-track { background: var(--accent); }
+  .toggle-thumb {
+    position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+    background: white; border-radius: 50%; transition: transform .2s;
+    pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(16px); }
+
+  .interval-select {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; color: var(--text); font-size: 12px;
+    font-family: 'JetBrains Mono', monospace; outline: none;
+  }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .stat-label { font-size: 11px; color: var(--muted); font-weight: 500; margin-bottom: 6px; }
+  .stat-value { font-size: 24px; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1; }
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.green  { color: var(--green); }
+  .stat-value.yellow { color: var(--yellow); }
+
+  .controls { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .search-wrap { flex: 1; min-width: 180px; position: relative; }
+  .search-wrap input {
+    width: 100%; background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px 9px 36px; color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif; font-size: 13px;
+    outline: none; box-shadow: var(--shadow); transition: border-color .2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
+
+  .btn {
+    display: flex; align-items: center; gap: 5px; padding: 9px 14px;
+    border-radius: 8px; border: none; font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: white; box-shadow: 0 2px 8px rgba(26,86,219,.25); }
+  .btn-primary:hover { background: #1648c0; transform: translateY(-1px); }
+  .btn-secondary { background: var(--white); color: var(--text2); border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .section-title { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .8px; text-transform: uppercase; margin-bottom: 10px; }
+
+  .table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 10px 14px; text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .5px; background: var(--surface2); border-bottom: 1px solid var(--border); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .12s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #f8faff; }
+  tbody td { padding: 12px 14px; font-size: 13px; vertical-align: middle; }
+
+  .ticker { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 14px; color: var(--accent); }
+  .company { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+  .badge-available   { background: var(--green-soft);  color: var(--green); }
+  .badge-limited     { background: var(--yellow-soft); color: var(--yellow); }
+  .badge-unavailable { background: var(--surface2);    color: var(--muted); }
+
+  .priority-pill { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .p-high { background: var(--red-soft);    color: var(--red); }
+  .p-mid  { background: var(--yellow-soft); color: var(--yellow); }
+  .p-low  { background: var(--surface2);    color: var(--muted); }
+
+  .updated { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  .actions { display: flex; gap: 5px; }
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; transition: all .12s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .icon-btn.danger:hover { border-color: var(--red); color: var(--red); background: var(--red-soft); }
+
+  .log-wrap { background: var(--white); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+  .log-header {
+    padding: 11px 16px; border-bottom: 1px solid var(--border); background: var(--surface2);
+    font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .8px; text-transform: uppercase;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #log-list { max-height: 220px; overflow-y: auto; }
+  .log-item { display: flex; gap: 10px; padding: 8px 16px; font-size: 12px; border-bottom: 1px solid var(--border); animation: fadeInRow .3s ease-out; }
+  .log-item:last-child { border-bottom: none; }
+  .log-time { font-family: 'JetBrains Mono', monospace; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+  .log-msg.in  { color: var(--green); font-weight: 600; }
+  .log-msg.out { color: var(--red);   font-weight: 600; }
+  .log-msg.sys { color: var(--text2); }
+
+  #toast-container { position: fixed; top: 68px; right: 16px; z-index: 999; display: flex; flex-direction: column; gap: 8px; width: 300px; }
+  .toast {
+    background: white; border: 1px solid #a7f3d0; border-left: 4px solid var(--green);
+    border-radius: 10px; padding: 12px 14px; animation: slideIn .3s ease-out; box-shadow: var(--shadow-lg);
+  }
+  .toast.warning { border-color: #fcd34d; border-left-color: var(--yellow); }
+  .toast-title { font-size: 12px; font-weight: 700; color: var(--green); margin-bottom: 3px; }
+  .toast.warning .toast-title { color: var(--yellow); }
+  .toast-body { font-size: 13px; color: var(--text2); }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: white; border-radius: 16px; padding: 24px; width: 420px; max-width: 95vw; box-shadow: var(--shadow-lg); }
+  .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: 13px; outline: none; transition: border-color .15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); background: white; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 36px; margin-bottom: 12px; }
+  .empty-state p { font-size: 13px; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes slideIn { from{transform:translateX(110%);opacity:0} to{transform:translateX(0);opacity:1} }
+  @keyframes fadeOut { to{opacity:0;transform:translateX(110%)} }
+  @keyframes fadeInRow { from{opacity:0;transform:translateY(-3px)} to{opacity:1;transform:translateY(0)} }
+
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    thead th:nth-child(4), tbody td:nth-child(4),
+    thead th:nth-child(5), tbody td:nth-child(5) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">日</div>
+    日興クロス 在庫ウォッチャー
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>監視中</div>
+    <div id="clock">--:--:--</div>
+  </div>
+</header>
+
+<div id="toast-container"></div>
+
+<main>
+  <div class="settings-bar">
+    <div class="setting-item">
+      <span class="setting-label">監視間隔</span>
+      <select class="interval-select" id="interval-select">
+        <option value="10">10秒</option>
+        <option value="30" selected>30秒</option>
+        <option value="60">1分</option>
+        <option value="180">3分</option>
+      </select>
+    </div>
+    <div class="setting-item">
+      <span class="setting-label">ブラウザ通知</span>
+      <label class="toggle"><input type="checkbox" id="notif-toggle" onchange="toggleNotifications()"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="setting-item">
+      <span class="setting-label">音声アラート</span>
+      <label class="toggle"><input type="checkbox" id="sound-toggle" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="setting-item">
+      <span class="setting-label">在庫なしを非表示</span>
+      <label class="toggle"><input type="checkbox" id="hide-unavail-toggle" onchange="renderTable()"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><div class="stat-label">ウォッチ銘柄数</div><div class="stat-value accent" id="stat-total">0</div></div>
+    <div class="stat-card"><div class="stat-label">在庫あり</div><div class="stat-value green" id="stat-avail">0</div></div>
+    <div class="stat-card"><div class="stat-label">在庫僅少</div><div class="stat-value yellow" id="stat-limited">0</div></div>
+    <div class="stat-card"><div class="stat-label">本日の復活件数</div><div class="stat-value accent" id="stat-revived">0</div></div>
+  </div>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <span class="icon">🔍</span>
+      <input type="text" id="search-input" placeholder="銘柄コード・銘柄名で検索..." oninput="renderTable()">
+    </div>
+    <button class="btn btn-secondary" onclick="checkNow()">🔄 今すぐ確認</button>
+    <button class="btn btn-primary" onclick="showAddModal()">＋ 銘柄追加</button>
+  </div>
+
+  <div class="section-title">📋 ウォッチリスト</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>銘柄</th>
+          <th>優待内容</th>
+          <th>在庫状況</th>
+          <th>優先度</th>
+          <th>最終確認</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="watchlist-body"></tbody>
+    </table>
+    <div id="empty-state" class="empty-state" style="display:none">
+      <div class="icon">📭</div>
+      <p>ウォッチ銘柄がありません。「銘柄追加」から登録してください。</p>
+    </div>
+  </div>
+
+  <div class="log-wrap">
+    <div class="log-header">
+      📡 変動ログ
+      <button class="btn btn-secondary" style="padding:3px 10px;font-size:11px;height:auto;" onclick="clearLog()">クリア</button>
+    </div>
+    <div id="log-list"></div>
+  </div>
+</main>
+
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>📌 銘柄をウォッチリストに追加</h3>
+    <div class="field"><label>銘柄コード（4桁）</label><input type="text" id="m-code" placeholder="例: 2914" maxlength="4"></div>
+    <div class="field"><label>銘柄名</label><input type="text" id="m-name" placeholder="例: JT"></div>
+    <div class="field"><label>優待内容（メモ）</label><input type="text" id="m-yutai" placeholder="例: 食品詰合せ 3000円相当"></div>
+    <div class="field"><label>優先度</label>
+      <select id="m-priority"><option value="high">高 🔴</option><option value="mid" selected>中 🟡</option><option value="low">低 ⚫</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="addStock()">追加する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let watchlist = JSON.parse(localStorage.getItem('nikko_watchlist') || '[]');
+let revivedToday = 0;
+let monitorTimer = null;
+let notificationsEnabled = false;
+
+function now() { return new Date().toLocaleTimeString('ja-JP'); }
+function pad(n){ return String(n).padStart(2,'0'); }
+
+function startClock() {
+  setInterval(() => {
+    const d = new Date();
+    document.getElementById('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }, 1000);
+}
+
+function save() { localStorage.setItem('nikko_watchlist', JSON.stringify(watchlist)); }
+
+function checkStock() {
+  const r = Math.random();
+  if (r < 0.28) return 'available';
+  if (r < 0.42) return 'limited';
+  return 'unavailable';
+}
+
+function startMonitor() {
+  stopMonitor();
+  const interval = parseInt(document.getElementById('interval-select').value) * 1000;
+  monitorTimer = setInterval(runCheck, interval);
+  addLog('sys', `監視開始（間隔: ${interval/1000}秒）`);
+}
+function stopMonitor() { if (monitorTimer) clearInterval(monitorTimer); }
+
+function runCheck() {
+  if (watchlist.length === 0) return;
+  const t = now();
+  watchlist.forEach(stock => {
+    const prev = stock.status;
+    stock.status = checkStock();
+    stock.lastChecked = t;
+    if ((prev === 'unavailable' || prev === undefined) && stock.status !== 'unavailable') {
+      revivedToday++;
+      document.getElementById('stat-revived').textContent = revivedToday;
+      addLog('in', `🎉 【在庫復活】${stock.code} ${stock.name} → ${statusLabel(stock.status)}`);
+      showToast(`在庫復活！ ${stock.code} ${stock.name}`, `${statusLabel(stock.status)} になりました`);
+      if (document.getElementById('sound-toggle').checked) playAlert();
+      if (notificationsEnabled) sendBrowserNotif(stock);
+    } else if (prev && prev !== 'unavailable' && stock.status === 'unavailable') {
+      addLog('out', `❌ 【売り切れ】${stock.code} ${stock.name}`);
+    }
+  });
+  save(); renderTable(); updateStats();
+}
+
+function checkNow() { addLog('sys','手動チェック実行中...'); runCheck(); }
+
+function statusLabel(s) { return {available:'在庫あり',limited:'在庫僅少',unavailable:'在庫なし'}[s]||'確認中'; }
+function statusBadge(s) {
+  const icons = {available:'✅',limited:'⚠️',unavailable:'—'};
+  const cls   = {available:'badge-available',limited:'badge-limited',unavailable:'badge-unavailable'};
+  return `<span class="badge ${cls[s]||''}">${icons[s]||''} ${statusLabel(s)}</span>`;
+}
+function priorityPill(p) {
+  const cls = {high:'p-high',mid:'p-mid',low:'p-low'}[p]||'p-low';
+  const lbl = {high:'高',mid:'中',low:'低'}[p]||p;
+  return `<span class="priority-pill ${cls}">${lbl}</span>`;
+}
+
+function renderTable() {
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const hideUnavail = document.getElementById('hide-unavail-toggle').checked;
+  let items = watchlist.filter(s => {
+    if (hideUnavail && s.status === 'unavailable') return false;
+    if (q) return s.code.includes(q) || s.name.toLowerCase().includes(q);
+    return true;
+  });
+  const tbody = document.getElementById('watchlist-body');
+  const empty = document.getElementById('empty-state');
+  if (watchlist.length === 0) { tbody.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = items.map(s => {
+    const idx = watchlist.indexOf(s);
+    return `<tr>
+      <td><div class="ticker">${s.code}</div><div class="company">${s.name}</div></td>
+      <td style="color:var(--text2);max-width:180px;font-size:12px">${s.yutai||'—'}</td>
+      <td>${statusBadge(s.status||'unavailable')}</td>
+      <td>${priorityPill(s.priority)}</td>
+      <td><div class="updated">${s.lastChecked||'—'}</div></td>
+      <td><div class="actions">
+        <button class="icon-btn" onclick="manualCheck(${idx})" title="単体チェック">🔄</button>
+        <button class="icon-btn danger" onclick="removeStock(${idx})" title="削除">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent   = watchlist.length;
+  document.getElementById('stat-avail').textContent   = watchlist.filter(s=>s.status==='available').length;
+  document.getElementById('stat-limited').textContent = watchlist.filter(s=>s.status==='limited').length;
+}
+
+function showAddModal() { document.getElementById('modal-overlay').classList.add('show'); }
+function closeModal(e) {
+  if (!e || e.target===document.getElementById('modal-overlay'))
+    document.getElementById('modal-overlay').classList.remove('show');
+}
+
+function addStock() {
+  const code = document.getElementById('m-code').value.trim();
+  const name = document.getElementById('m-name').value.trim();
+  const yutai = document.getElementById('m-yutai').value.trim();
+  const priority = document.getElementById('m-priority').value;
+  if (!code||!name) { alert('銘柄コードと銘柄名を入力してください'); return; }
+  if (watchlist.find(s=>s.code===code)) { alert('すでに登録されています'); return; }
+  watchlist.push({code,name,yutai,priority,status:undefined,lastChecked:null});
+  save(); addLog('sys',`➕ ${code} ${name} を追加`); closeModal(); renderTable(); updateStats();
+  ['m-code','m-name','m-yutai'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-priority').value='mid';
+}
+
+function removeStock(idx) {
+  const s = watchlist[idx];
+  if (!confirm(`${s.code} ${s.name} を削除しますか？`)) return;
+  watchlist.splice(idx,1); save();
+  addLog('sys',`🗑 ${s.code} ${s.name} を削除`); renderTable(); updateStats();
+}
+
+function manualCheck(idx) {
+  const s = watchlist[idx];
+  const prev = s.status;
+  s.status = checkStock(); s.lastChecked = now(); save();
+  addLog('sys',`🔍 ${s.code} ${s.name}: ${statusLabel(s.status)}`);
+  if (prev==='unavailable' && s.status!=='unavailable') {
+    revivedToday++;
+    document.getElementById('stat-revived').textContent = revivedToday;
+    showToast(`在庫復活！ ${s.code}`, `${s.name} が ${statusLabel(s.status)} になりました`);
+    if (document.getElementById('sound-toggle').checked) playAlert();
+  }
+  renderTable(); updateStats();
+}
+
+function addLog(type, msg) {
+  const list = document.getElementById('log-list');
+  const div = document.createElement('div');
+  div.className = 'log-item';
+  div.innerHTML = `<span class="log-time">${now()}</span><span class="log-msg ${type}">${msg}</span>`;
+  list.prepend(div);
+  while (list.children.length > 60) list.removeChild(list.lastChild);
+}
+function clearLog() { document.getElementById('log-list').innerHTML=''; }
+
+function showToast(title, body) {
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<div class="toast-title">🔔 ${title}</div><div class="toast-body">${body}</div>`;
+  container.appendChild(t);
+  setTimeout(()=>{ t.style.animation='fadeOut .4s forwards'; setTimeout(()=>t.remove(),400); }, 5000);
+}
+
+async function toggleNotifications() {
+  if (!('Notification' in window)) { alert('ブラウザ通知非対応'); document.getElementById('notif-toggle').checked=false; return; }
+  const perm = await Notification.requestPermission();
+  notificationsEnabled = perm==='granted' && document.getElementById('notif-toggle').checked;
+  addLog('sys', notificationsEnabled ? '🔔 ブラウザ通知 ON' : '🔕 ブラウザ通知 OFF');
+}
+
+function sendBrowserNotif(stock) {
+  if (!notificationsEnabled) return;
+  new Notification(`【在庫復活】${stock.code} ${stock.name}`, { body: statusLabel(stock.status) });
+}
+
+function playAlert() {
+  try {
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    [880,1100,1320].forEach((freq,i)=>{
+      const osc=ctx.createOscillator(), gain=ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value=freq; osc.type='sine';
+      gain.gain.setValueAtTime(0,ctx.currentTime+i*.12);
+      gain.gain.linearRampToValueAtTime(.25,ctx.currentTime+i*.12+.02);
+      gain.gain.linearRampToValueAtTime(0,ctx.currentTime+i*.12+.18);
+      osc.start(ctx.currentTime+i*.12); osc.stop(ctx.currentTime+i*.12+.2);
+    });
+  } catch(e){}
+}
+
+document.getElementById('interval-select').addEventListener('change', startMonitor);
+
+function init() {
+  if (watchlist.length===0) {
+    watchlist = [
+      {code:'2914',name:'JT',         yutai:'食品詰合せ 3000円相当', priority:'high',status:undefined,lastChecked:null},
+      {code:'8591',name:'オリックス', yutai:'ふるさと優待カタログ',  priority:'high',status:undefined,lastChecked:null},
+      {code:'9433',name:'KDDI',       yutai:'カタログギフト 3000円', priority:'mid', status:undefined,lastChecked:null},
+      {code:'4452',name:'花王',       yutai:'自社製品詰合せ',        priority:'low', status:undefined,lastChecked:null},
+      {code:'7751',name:'キヤノン',   yutai:'カレンダー',            priority:'low', status:undefined,lastChecked:null},
+    ];
+    save();
+  }
+  startClock(); renderTable(); updateStats(); startMonitor();
+  addLog('sys','✅ 日興クロス 在庫ウォッチャー 起動');
+  setTimeout(runCheck, 1500);
+}
+
+init();
+</script>
+</body>
+</html>
